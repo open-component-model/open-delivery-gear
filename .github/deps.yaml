@@ -1,0 +1,111 @@
+version: 1
+
+# Native Deps config — the single source of truth for this repository.
+#
+# renovate.json5 is kept for reference / Renovate fallback but is no longer
+# read by Deps: a .yaml DEPS_CONFIG disables --renovate compatibility mode.
+# Features that compatibility mode cannot handle (templated datasource URLs,
+# JSONata transformTemplates) live here as native customDatasources.
+
+minimumReleaseAge: 7 days
+branchPrefix: renovate/
+pin: digest
+prConcurrentLimit: 0
+prHourlyLimit: 0
+automerge: false
+automergeType: pr
+rebaseWhen: behind-base-branch
+dashboard:
+  enabled: true
+
+baseBranches:
+  - main
+  - /^release-/
+
+ignorePaths: []
+
+rules:
+  - updateTypes: [patch]
+    automerge: true
+
+  - managers: [github-actions]
+    automerge: true
+
+  # gardener/cc-utils is a GitHub Action tracked via its tag; skip it.
+  - managers: [github-actions]
+    names: [gardener/cc-utils]
+    ignore: true
+
+  # Envoy gateway-helm and gateway images: strip the leading `v` only for
+  # comparison purposes; the tag is written as-is (semver handles v-prefixed
+  # tags natively, so extractVersion is not required here).
+  - names:
+      - docker.io/envoyproxy/gateway-helm
+      - docker.io/envoyproxy/gateway
+    versioning: semver
+
+  # Envoy proxy ships `distroless-v1.40.2` tags; strip the prefix so semver
+  # comparison works, and disable the age gate (frequent patch releases).
+  - names:
+      - docker.io/envoyproxy/envoy
+    versioning: semver
+    extractVersion: '^distroless-(?P<version>.+)$'
+    minimumReleaseAge: 0
+
+  # OCM component references: auto-merge bumps (including rc), no age gate,
+  # and dashboardApproval for majors. Use regex versioning without a prerelease
+  # group so that rc tags are treated as ordinary releases and proposed from
+  # stable versions too (semver's "prereleases only from a prerelease" rule
+  # would otherwise skip rc.N tags when the current version is a stable release).
+  - names:
+      - ghcr.io/open-component-model/component-descriptors/ocm.software/open-delivery-gear/core
+      - ghcr.io/open-component-model/component-descriptors/ocm.software/open-delivery-gear/observability
+      - ghcr.io/open-component-model/component-descriptors/ocm.software/open-delivery-gear/ui
+    allow: '/^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$/'
+    minimumReleaseAge: 0
+    automerge: true
+    versioning: 'regex:^(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)(-rc\.(?P<build>\d+))?$'
+
+  # Disable all updates on release branches by default ...
+  - baseBranches: [/^release-/]
+    ignore: true
+
+  # ... except patch bumps of OCM component references on release branches.
+  - baseBranches: [/^release-/]
+    paths: [.ocm/component-constructor.yaml]
+    names:
+      - ghcr.io/open-component-model/component-descriptors/ocm.software/open-delivery-gear/core
+      - ghcr.io/open-component-model/component-descriptors/ocm.software/open-delivery-gear/observability
+      - ghcr.io/open-component-model/component-descriptors/ocm.software/open-delivery-gear/ui
+    updateTypes: [patch]
+    ignore: false
+
+  # Sync version: in .ocm/component-constructor.yaml after imageReference bumps.
+  - paths: [.ocm/component-constructor.yaml]
+    postUpgradeTasks:
+      commands: [python3 .ci/renovate-sync-ocm]
+      files: [.ocm/component-constructor.yaml]
+      executionMode: branch
+
+# Custom regex managers for files Deps' built-in managers don't handle.
+custom:
+  # Docker image references in component-constructor.yaml (imageReference: field).
+  - files: [.ocm/component-constructor.yaml]
+    match: '(?m)imageReference:\s*(?P<name>[^:\s]+):(?P<version>[^@\s]+)(?:@(?P<digest>sha256:[a-f0-9]+))?'
+    datasource: docker
+
+  # OCM componentReferences: use the docker datasource against ghcr.io so that
+  # Deps handles GHCR auth automatically via the workflow token. registryUrl is
+  # ignored by the docker datasource; the registry must be part of the name.
+  - files: [.ocm/component-constructor.yaml]
+    match: '(?m)^  - componentName:\s*ocm\.software/open-delivery-gear/core\n\s+name:[^\n]+\n\s+version:\s*(?P<version>[^\n]+)'
+    datasource: docker
+    name: ghcr.io/open-component-model/component-descriptors/ocm.software/open-delivery-gear/core
+  - files: [.ocm/component-constructor.yaml]
+    match: '(?m)^  - componentName:\s*ocm\.software/open-delivery-gear/observability\n\s+name:[^\n]+\n\s+version:\s*(?P<version>[^\n]+)'
+    datasource: docker
+    name: ghcr.io/open-component-model/component-descriptors/ocm.software/open-delivery-gear/observability
+  - files: [.ocm/component-constructor.yaml]
+    match: '(?m)^  - componentName:\s*ocm\.software/open-delivery-gear/ui\n\s+name:[^\n]+\n\s+version:\s*(?P<version>[^\n]+)'
+    datasource: docker
+    name: ghcr.io/open-component-model/component-descriptors/ocm.software/open-delivery-gear/ui
