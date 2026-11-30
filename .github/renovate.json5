@@ -12,12 +12,9 @@
   internalChecksFilter: 'strict',
   minimumReleaseAge: '7 days',
   branchPrefix: 'renovate/',
-  gitAuthor: 'odgbot[bot] <319464553+odgbot[bot]@users.noreply.github.com>',
+  gitAuthor: 'odg-bot-renovate[bot] <363089063+odg-bot-renovate[bot]@users.noreply.github.com>',
   gitIgnoredAuthors: [
-    '319464553+odgbot[bot]@users.noreply.github.com',
-    // author configured by the trusted-checkout action (init-git-identity),
-    // used by the sync commit in renovate-sync-ocm.yaml
-    '41898282+github-actions[bot]@users.noreply.github.com',
+    '363089063+odg-bot-renovate[bot]@users.noreply.github.com',
   ],
   prConcurrentLimit: 0,
   prHourlyLimit: 0,
@@ -42,6 +39,8 @@
     {
       matchUpdateTypes: [
         'patch',
+        'digest',
+        'pinDigest',
       ],
       automerge: true,
     },
@@ -91,6 +90,12 @@
       internalChecksFilter: 'none',
       automerge: true,
       separateMinorPatch: true,
+      // OCM component descriptors are OCI artifacts with a non-standard manifest
+      // type; Renovate's docker datasource fails schema validation when it tries
+      // to fetch the manifest. Disable digest pinning so only the tags/list
+      // endpoint is used.
+      pinDigests: false,
+      digest: {enabled: false},
     },
     {
       matchDepNames: [
@@ -121,7 +126,7 @@
         '/^release-/',
       ],
       matchFileNames: [
-        '.ocm/base-component.yaml',
+        '.ocm/component-constructor.yaml',
       ],
       matchDepNames: [
         'ocm.software/open-delivery-gear/core',
@@ -135,7 +140,7 @@
         '/^release-/',
       ],
       matchFileNames: [
-        '.ocm/base-component.yaml',
+        '.ocm/component-constructor.yaml',
       ],
       matchDepNames: [
         'ocm.software/open-delivery-gear/core',
@@ -149,55 +154,45 @@
       enabled: false,
     },
   ],
-  // Fetch OCM component versions from the OCI registry tags list endpoint.
-  // The GCP Artifact Registry tags/list response groups tags under manifest
-  // digests; the JSON transform flattens them into Renovate's releases format.
-  customDatasources: {
-    'ocm-gar': {
-      defaultRegistryUrlTemplate: 'https://europe-docker.pkg.dev/v2/gardener-project/releases/component-descriptors/{{packageName}}/tags/list',
-      format: 'json',
-      transformTemplates: [
-        '{"releases": $each(manifest, function($v) { $v.tag.{"version": $} })[]}',
-      ],
-    },
+  postUpgradeTasks: {
+    commands: [
+      // sync the `version:` of resources in .ocm/component-constructor.yaml with the
+      // imageReference updated by the customManager below
+      'python3 .ci/renovate-sync-ocm',
+    ],
+    fileFilters: ['.ocm/component-constructor.yaml', 'extension-definitions/extension-definitions.yaml'],
+    executionMode: 'branch',
   },
   customManagers: [
     {
+      // Track the Renovate version used in the workflow
       customType: 'regex',
-      managerFilePatterns: [
-        '.github/workflows/renovate.yml',
-      ],
-      matchStrings: [
-        "renovate-version:\\s*'(?<currentValue>[^'@]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?'",
-      ],
+      managerFilePatterns: ['.github/workflows/renovate.yml'],
+      matchStrings: ["renovate-version:\\s*'?(?<currentValue>[^'@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?'?"],
       depNameTemplate: 'ghcr.io/renovatebot/renovate',
       datasourceTemplate: 'docker',
+      extractVersionTemplate: '^(?<version>[0-9]+\\.[0-9]+\\.[0-9]+)',
     },
     {
       customType: 'regex',
-      managerFilePatterns: [
-        '.ocm/base-component.yaml',
-      ],
+      managerFilePatterns: ['.ocm/component-constructor.yaml'],
       matchStrings: [
-        'imageReference:\\s*(?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?',
+        'imageReference:\\s*(?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?'
       ],
       datasourceTemplate: 'docker',
     },
     {
-      // Track OCM componentReferences via the custom ocm-gar datasource, which
-      // reads OCI tags from the Artifact Registry tags/list endpoint.
-      // NOTE: the matchStrings regex assumes componentName/name/version appear
-      // on consecutive lines in that exact order with no blank lines between
-      // them. If the field order or formatting in base-component.yaml changes,
-      // this match will silently stop working.
+      // Track OCM componentReferences via GHCR. depName captures the bare
+      // component path (e.g. ocm.software/open-delivery-gear/core);
+      // packageNameTemplate prepends the ghcr.io registry path so Renovate
+      // queries the right OCI repository for tags.
       customType: 'regex',
-      managerFilePatterns: [
-        '.ocm/base-component.yaml',
-      ],
+      managerFilePatterns: ['.ocm/component-constructor.yaml'],
       matchStrings: [
         'componentName:\\s*(?<depName>[^\\n]+)\\n\\s+name:[^\\n]+\\n\\s+version:\\s*(?<currentValue>[^\\n]+)',
       ],
-      datasourceTemplate: 'custom.ocm-gar',
+      packageNameTemplate: 'ghcr.io/open-component-model/component-descriptors/{{depName}}',
+      datasourceTemplate: 'docker',
       versioningTemplate: 'semver',
     },
   ],
