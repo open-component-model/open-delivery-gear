@@ -13,6 +13,8 @@ spec:
     spec:
       domain: string
       enabledExtensions: "[]ExtensionName | default=[]"
+      localDatabase:
+        enabled: boolean | default=false
       namespace: string | default=odg-system
       networking:
         enabled: boolean | default=false
@@ -458,6 +460,8 @@ spec:
 
     # postgresql image + postgresql chart
     - id: resourcePostgresqlImage
+      includeWhen:
+        - ${schema.spec.localDatabase.enabled}
       readyWhen:
         - ${resourcePostgresqlImage.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -475,6 +479,8 @@ spec:
           additionalStatusFields:
             oci: resource.access.toOCI()
     - id: resourcePostgresqlChart
+      includeWhen:
+        - ${schema.spec.localDatabase.enabled}
       readyWhen:
         - ${resourcePostgresqlChart.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -493,6 +499,8 @@ spec:
           additionalStatusFields:
             oci: resource.access.toOCI()
     - id: ociRepositoryPostgresql
+      includeWhen:
+        - ${schema.spec.localDatabase.enabled}
       readyWhen:
         - ${ociRepositoryPostgresql.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -509,6 +517,8 @@ spec:
           ref:
             digest: ${resourcePostgresqlChart.status.additional.oci.digest}
     - id: helmReleasePostgresql
+      includeWhen:
+        - ${schema.spec.localDatabase.enabled}
       readyWhen:
         - ${helmReleasePostgresql.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
