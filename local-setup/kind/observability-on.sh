@@ -151,7 +151,7 @@ ok "prometheus + perses deployed"
 
 # ─── 3. telemetry chart (otel-collector + metrics-operator) ─────────────────
 info "3/6  deploy ${TEL_RELEASE} (backend=opensearch, endpoint=cluster service)"
-helm --kubeconfig="${KUBECONFIG_FILE}" dependency update "${TEL_CHART}" >/dev/null
+helm --kubeconfig="${KUBECONFIG_FILE}" dependency build --skip-refresh "${TEL_CHART}" >/dev/null
 # --force-conflicts: patch_collector_for_data_prepper (kubectl) co-owns the
 # ConfigMap's .data.relay after the first run; helm must take it back on re-runs.
 helm --kubeconfig="${KUBECONFIG_FILE}" upgrade --install "${TEL_RELEASE}" "${TEL_CHART}" \
@@ -163,6 +163,7 @@ helm --kubeconfig="${KUBECONFIG_FILE}" upgrade --install "${TEL_RELEASE}" "${TEL
   --set 'excludePodPrefixes={opensearch-,opensearch-dashboards-,data-prepper-}' \
   --set prometheus.integration.enabled=true \
   --set prometheus.integration.scrapeInterval=15s \
+  --set gardener.enabled=false \
   --timeout 5m || die "telemetry install failed — see above. Rerun is safe (upgrade --install)."
 
 info "    waiting for collector daemonset"
