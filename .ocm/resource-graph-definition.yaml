@@ -342,6 +342,9 @@ spec:
             autoscaler:
               maxReplicas: 10
               minReplicas: 2
+            envVars:
+              ALLOW_ORIGINS: https://delivery-dashboard.${schema.spec.domain}
+              BASE_URL: https://delivery-service.${schema.spec.domain}
             host: delivery-service.${schema.spec.domain}
             image:
               repository: ${resourceCoreImage.status.additional.oci.registry}/${resourceCoreImage.status.additional.oci.repository}
