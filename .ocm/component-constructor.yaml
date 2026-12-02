@@ -11,13 +11,13 @@ labels:
 componentReferences:
   - componentName: ocm.software/open-delivery-gear/core
     name: odg-core
-    version: 0.1392.0-rc.1
+    version: 0.1393.0-rc.0
   - componentName: ocm.software/open-delivery-gear/observability
     name: odg-observability
-    version: 0.45.0-rc.2
+    version: 0.46.0-rc.0
   - componentName: ocm.software/open-delivery-gear/ui
     name: odg-ui
-    version: 0.452.0-rc.1
+    version: 0.453.0-rc.0
 resources:
   - name: network
     type: helmChart
