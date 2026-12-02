@@ -1,6 +1,6 @@
 ---
 name: odg-kind-cluster
-description: Create, recreate, and check the local ODG kind cluster (kind-odg-local) from the open-delivery-gear repo — picking the ODG release version and enabling the observability stack. Use when spinning up, tearing down, or re-provisioning the local ODG test cluster, testing an ODG release locally, or enabling observability on it.
+description: Create, recreate, and check the local ODG kind cluster (kind-odg-local) from the open-delivery-gear repo — either from local sibling checkouts of odg-core + odg-ui (preferred for development, make kind-from-local-folders) or from a published release (make kind-up). Use when spinning up, tearing down, or re-provisioning the local ODG test cluster, testing local source changes, or enabling the observability stack.
 ---
 
 # ODG kind cluster (local testing)
@@ -30,13 +30,33 @@ kubectl --context kind-odg-local get ns
 ```
 Connection refused / context missing → cluster is down, recreate it (step 3).
 
-## 2. Pick ODG_VERSION (latest published release)
+## 2. Pick approach: local source (preferred) vs published release
+
+**For development work (default):** use `kind-from-local-folders` (step 3a).  
+**To test a specific published release:** use `kind-up` with an explicit version (step 3b).
+
+`make kind-up` without `ODG_VERSION` resolves the latest published version automatically via OCM CLI. To find it manually:
 ```bash
 gh release list --repo open-component-model/open-delivery-gear --exclude-drafts --exclude-pre-releases --limit 1 --json tagName -q '.[].tagName'
 ```
-The tag is a plain semver with NO `v` prefix (e.g. `0.68.0`) — this matches the Makefile's `ODG_VERSION` format.
+The tag is a plain semver with NO `v` prefix (e.g. `0.69.0`) — this matches the Makefile's `ODG_VERSION` format.
 
-## 3. Full recreate flow
+## 3a. Full recreate from local folders (preferred for development)
+Builds `odg-core` and `odg-ui` from sibling checkouts, spins up a fresh cluster, and installs all Helm charts from local source — no OCM lookup needed. The image tag is read automatically from the built wheel.
+
+Requirements: sibling checkouts at `../odg-core` and `../odg-ui` relative to the `open-delivery-gear` root (override with `ODG_CORE=<path>` and `ODG_UI=<path>`).
+
+Run from the `open-delivery-gear` root:
+1. `make kind-down` (if a cluster already exists)
+2. `make kind-from-local-folders`
+   - Cleans `odg-core/dist/`, runs `make build-clients`, `make build-core`, `make build-docker-local`
+   - Builds `delivery-dashboard` from `odg-ui/Dockerfile`
+   - Creates a fresh kind cluster, deploys plain `postgres:17-alpine` for the database, and installs `bootstrapping`, `delivery-service`, `delivery-dashboard`, and `extensions` charts from local paths
+   - Sets up port-forwards: `delivery-dashboard` → http://localhost:3000, `delivery-service` → http://localhost:5000
+3. Optional, override the tag: `TAG=<version> make kind-from-local-folders`
+4. Optional, observability work only: `sleep 30`, then `make kind-observability-on`.
+
+## 3b. Full recreate from published release
 Run from the `open-delivery-gear` root:
 1. `make kind-down`
 2. `ODG_VERSION=<version> make kind-up`
@@ -47,10 +67,10 @@ Run from the `open-delivery-gear` root:
 ```bash
 kubectl --context kind-odg-local get pods -n odg
 ```
-All pods `Running`/`Completed` → cluster is ready. On `kind-up` failure, check `local-setup/kind/kind-up.sh` logs first, then `kubectl --context kind-odg-local get pods -A`.
+All pods `Running`/`Completed` → cluster is ready. On `kind-from-local-folders` or `kind-up` failure, check script logs first, then `kubectl --context kind-odg-local get pods -A`.
 
-## 5. Build and load a local odg-core image
-Use this after changing code in `odg-core` to test it on the kind cluster.
+## 5. Build and reload a local odg-core image (without full cluster recreate)
+`kind-from-local-folders` does the full build automatically. Use these steps only when you want to reload a changed image into an **already running** cluster without tearing it down.
 
 1. `cd` to the `odg-core` root
 2. `rm -r dist/ && make build-clients && make build-core`
@@ -66,7 +86,7 @@ Use this after changing code in `odg-core` to test it on the kind cluster.
 7. Verify: `kubectl --context kind-odg-local get pods -n odg -w` until restarts settle.
 
 ### Local client-libs pitfall (verified)
-The image does NOT install the locally built `odg_client`/`bdba_client` wheels by default:
+`odg_client` is used by every extension and cronjob (artefact-enumerator, access-manager, cache-manager, etc.) to call the delivery-service API. `bdba_client` is used only by the BDBA extension. The image does NOT install the locally built versions of either by default:
 - `setup.odg-client.py`/`setup.bdba-client.py` bump one minor (e.g. `0.15.0` → wheel `0.16.0`)
 - `odg-core-libs` wheel metadata pins `Requires-Dist: odg-client==0.15.0` (exact pin from root `pyproject.toml` `[project].dependencies`)
 - Dockerfile resolves with `--find-links /dist` + PyPI: local `0.16.0` doesn't satisfy `==0.15.0`, so the PUBLISHED client wheel wins

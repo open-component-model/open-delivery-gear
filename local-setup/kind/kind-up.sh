@@ -67,7 +67,7 @@ kc config set-context --current --namespace=$NAMESPACE
 kc create -f "${CHART}/crd.yaml"
 
 ODG_COMPONENT_REF="europe-docker.pkg.dev/gardener-project/releases//ocm.software/open-delivery-gear"
-ODG_VERSION="${ODG_VERSION:-$(ocm get cv ${ODG_COMPONENT_REF} --latest -o yaml | yq .[].component.version)}"
+ODG_VERSION="${ODG_VERSION:-$(ocm get cv ${ODG_COMPONENT_REF} --latest -o yaml | yq '.[0].component.version')}"
 COMPONENT_DESCRIPTORS=$(ocm get cv ${ODG_COMPONENT_REF}:${ODG_VERSION} -o yaml --recursive)
 echo "Installing Open Delivery Gear with version $ODG_VERSION"
 
