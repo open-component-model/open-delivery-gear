@@ -11,10 +11,11 @@ spec:
       ExtensionName: "string | maxLength=22 enum=\"bdba,clamav,codeql,crypto,delivery-db-backup,ghas,issue-replicator,osid,sast,sla-violation-profiler,trivy\""
       ObservabilityBackend: "string | maxLength=10 enum=\"btp,debug,opensearch\""
     spec:
+      database:
+        mode: "string | default=local enum=\"local,external\""
+        postgresCidrs: "[]string | default=[]"
       domain: string
       enabledExtensions: "[]ExtensionName | default=[]"
-      localDatabase:
-        enabled: boolean | default=false
       namespace: string | default=odg-system
       networking:
         enabled: boolean | default=false
@@ -349,6 +350,8 @@ spec:
             image:
               repository: ${resourceCoreImage.status.additional.oci.registry}/${resourceCoreImage.status.additional.oci.repository}
               tag: ${resourceCoreImage.status.additional.oci.tag}@${resourceCoreImage.status.additional.oci.digest}
+            netpol:
+              postgresCidrs: ${schema.spec.database.postgresCidrs}
 
     # extensions chart (uses core image)
     - id: resourceExtensionsChart
@@ -426,6 +429,8 @@ spec:
               image:
                 repository: ${resourceCoreImage.status.additional.oci.registry}/${resourceCoreImage.status.additional.oci.repository}
                 tag: ${resourceCoreImage.status.additional.oci.tag}@${resourceCoreImage.status.additional.oci.digest}
+              netpol:
+                postgresCidrs: ${schema.spec.database.postgresCidrs}
             access-manager:
               enabled: true
             artefact-enumerator:
@@ -464,7 +469,7 @@ spec:
     # postgresql image + postgresql chart
     - id: resourcePostgresqlImage
       includeWhen:
-        - ${schema.spec.localDatabase.enabled}
+        - ${schema.spec.database.mode == 'local'}
       readyWhen:
         - ${resourcePostgresqlImage.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -483,7 +488,7 @@ spec:
             oci: resource.access.toOCI()
     - id: resourcePostgresqlChart
       includeWhen:
-        - ${schema.spec.localDatabase.enabled}
+        - ${schema.spec.database.mode == 'local'}
       readyWhen:
         - ${resourcePostgresqlChart.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -503,7 +508,7 @@ spec:
             oci: resource.access.toOCI()
     - id: ociRepositoryPostgresql
       includeWhen:
-        - ${schema.spec.localDatabase.enabled}
+        - ${schema.spec.database.mode == 'local'}
       readyWhen:
         - ${ociRepositoryPostgresql.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -521,7 +526,7 @@ spec:
             digest: ${resourcePostgresqlChart.status.additional.oci.digest}
     - id: helmReleasePostgresql
       includeWhen:
-        - ${schema.spec.localDatabase.enabled}
+        - ${schema.spec.database.mode == 'local'}
       readyWhen:
         - ${helmReleasePostgresql.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
