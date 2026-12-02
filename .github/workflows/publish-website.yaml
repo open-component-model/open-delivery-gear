@@ -19,8 +19,6 @@ jobs:
   website:
     name: Build Website
     uses: ./.github/workflows/build-website.yaml
-    with:
-      upload-pages-artifact: true
     permissions:
       contents: read
 
