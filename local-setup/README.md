@@ -31,21 +31,22 @@ repositories)
     `secrets.oauth-cfg`  
 
 ## Start-Up
-To create a local Kubernetes cluster and deploy ODG, you have to run
-`make kind-up`. If you want to deploy a specific version of ODG, you have to
-set the environment variable `ODG_VERSION`. Otherwise, the OCM CLI is used to
-retrieve the greatest version. Upon execution, this command will create
-`<REPO_ROOT>/local-setup/kind/kubeconfig` which can be used to interact with
-the ODG cluster. Also, it will forward the delivery-service to
+To create a local Kubernetes cluster and deploy ODG from local source, run
+`make kind-from-local-folders`. This is the recommended approach for development
+— it builds `odg-core` and `odg-ui` from sibling checkouts, spins up a fresh
+cluster, and installs all Helm charts from local source (no OCM lookup). It
+requires sibling checkouts of `odg-core` and `odg-ui` next to this repository.
+See [Developing from local source](#developing-from-local-source-recommended) below.
+
+To deploy a published ODG release instead, run `make kind-up`. If you want to
+deploy a specific version, set the environment variable `ODG_VERSION`. Otherwise,
+the OCM CLI is used to retrieve the greatest version. Upon execution, this
+command will create `<REPO_ROOT>/local-setup/kind/kubeconfig` which can be used
+to interact with the ODG cluster. Also, it will forward the delivery-service to
 `http://localhost:5000` and the delivery-dashboard to `http://localhost:3000`.
 These port-forwards restart themselves when the pods restart (for example after
 `make kind-local-image` or `make kind-observability-on`). They stop when the
 cluster is gone. Logs are in `/tmp/pf-delivery-*.log`.
-
-> [!NOTE]  
-> Currently, the listing of available versions via OCM CLI is not working for
-> the OCM component descriptor of ODG. Therefore, an explicit version MUST be
-> set via the `ODG_VERSION` environment variable.
 
 ## Configuration Update
 To update the ODG deployment in case your local configuration has changed, just
@@ -55,9 +56,12 @@ KinD cluster.
 
 ## Termination
 If you wish to stop ODG and delete the KinD cluster, you have to run
-`make kind-down`. However, this will _not_ delete the database storage since it
-is permanently stored on the host machine. To also clear the database storage,
-you have to delete the `/var/delivery-db` directory.
+`make kind-down`. When using `make kind-up`, the database storage is
+permanently stored on the host machine and will _not_ be deleted by
+`make kind-down`. To also clear the database storage in that case, delete the
+`/var/delivery-db` directory. When using `make kind-from-local-folders`, the
+database runs inside the cluster with no host-mount, so `make kind-down` removes
+everything.
 
 ## External PostgreSQL
 
@@ -87,15 +91,46 @@ ODG extensions can be dynamically added to your installation. Therefore, the
 configuration of the extensions must be done via `extensions_cfg` in the
 [values file](https://github.com/open-component-model/open-delivery-gear/blob/main/local-setup/kind/values.yaml).
 
-## Developing with a local odg-core build
+## Developing from local source (recommended)
 
-`make kind-up` always deploys the published charts with the published images
-— it does not pick up a local [odg-core](https://github.com/open-component-model/odg-core)
-build. To test local changes in odg-core, swap the image of every ODG
-workload after `kind-up`:
+`make kind-from-local-folders` builds both images from sibling checkouts of
+`odg-core` and `odg-ui`, spins up a fresh cluster, and installs all Helm
+charts from local source — no OCM lookup or published release needed. The image
+tag is read automatically from the wheel that was just built; override with
+`TAG=<version>`.
+
+Requirements: `odg-core` and `odg-ui` checked out as siblings of this repo
+(`../odg-core`, `../odg-ui`). Override with env vars:
 
 ```bash
-make kind-up
+ODG_CORE=/path/to/odg-core ODG_UI=/path/to/odg-ui make kind-from-local-folders
+```
+
+Typical flow:
+
+```bash
+make kind-down                      # tear down any existing cluster
+make kind-from-local-folders        # build, load, install — all in one step
+```
+
+The script:
+1. Cleans `odg-core/dist/`, runs `make build-clients`, `make build-core`, `make build-docker-local`
+2. Builds `delivery-dashboard` from `odg-ui/Dockerfile`
+3. Creates a fresh kind cluster with a plain `postgres:17-alpine` database
+4. Installs `bootstrapping`, `delivery-service`, `delivery-dashboard`, and `extensions` charts from local paths
+5. Sets up port-forwards: `delivery-dashboard` → http://localhost:3000, `delivery-service` → http://localhost:5000
+
+After making further code changes, run `make kind-from-local-folders` again (it
+tears down and recreates) or use `make kind-local-image TAG=<tag>` to swap only
+the image into an already-running cluster (see below).
+
+## Developing with a local odg-core build (image swap only)
+
+Use this when you want to reload a changed `odg-core` image into an **already
+running** cluster without tearing it down. This works with both
+`kind-from-local-folders` and `kind-up` clusters.
+
+```bash
 # in odg-core: build the image, e.g. ODG_CORE_LIBS_VERSION=0.1391.0 make build-docker-local
 kind load docker-image odg-core:0.1391.0 --name odg-local
 make kind-local-image TAG=0.1391.0
@@ -152,7 +187,13 @@ Spans land in two places in the in-cluster OpenSearch (open http://localhost:560
 Typical development flow therefore is:
 
 ```bash
-make kind-up
+make kind-from-local-folders        # builds, loads, installs in one step
+make kind-observability-on
+```
+
+Or, to swap the image into an already-running cluster after further changes:
+
+```bash
 kind load docker-image odg-core:<tag> --name odg-local   # from your odg-core build
 make kind-local-image TAG=<tag>
 make kind-observability-on
