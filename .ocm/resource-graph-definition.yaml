@@ -11,10 +11,11 @@ spec:
       ExtensionName: "string | maxLength=22 enum=\"bdba,clamav,codeql,crypto,delivery-db-backup,ghas,issue-replicator,osid,sast,sla-violation-profiler,trivy\""
       ObservabilityBackend: "string | maxLength=10 enum=\"btp,debug,opensearch\""
     spec:
+      database:
+        mode: "string | default=local enum=\"local,external\""
+        postgresCidrs: "[]string | default=[]"
       domain: string
       enabledExtensions: "[]ExtensionName | default=[]"
-      localDatabase:
-        enabled: boolean | default=false
       namespace: string | default=odg-system
       networking:
         enabled: boolean | default=false
@@ -23,7 +24,421 @@ spec:
         backend: ObservabilityBackend | default=debug
         btpEndpoint: string | default=""
         opensearchEndpoint: string | default=""
+      versionMode: "string | default=release enum=\"release,candidate,dev\""
   resources:
+    # ── OCM repository + components ────────────────────────────────────────────
+
+    - id: repositoryOdgGhcr
+      readyWhen:
+        - ${repositoryOdgGhcr.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
+      template:
+        apiVersion: delivery.ocm.software/v1alpha1
+        kind: Repository
+        metadata:
+          name: odg-ghcr
+        spec:
+          repositorySpec:
+            baseUrl: ghcr.io
+            subPath: open-component-model
+            type: OCI/v1
+          interval: 1m
+    - id: secretSigningVerificationOdg
+      includeWhen:
+        - ${schema.spec.networking.enabled && schema.spec.versionMode != "dev"}
+      template:
+        apiVersion: v1
+        kind: Secret
+        metadata:
+          name: signing-verification-odg
+        stringData:
+          .ocmconfig: |
+            configurations:
+              - type: signing.config.ocm.software/v1alpha1
+                signature: default
+                verifier:
+                  type: SigstoreVerificationConfiguration/v1alpha1
+                  certificateOIDCIssuer: https://token.actions.githubusercontent.com
+                  certificateIdentityRegexp: ^https://github\.com/open-component-model/open-delivery-gear/\.github/workflows/publish-component\.yaml@refs/heads/release-\d+\.\d+$
+            type: generic.config.ocm.software/v1
+    - id: secretSigningVerificationOdgDev
+      includeWhen:
+        - ${schema.spec.networking.enabled && schema.spec.versionMode == "dev"}
+      template:
+        apiVersion: v1
+        kind: Secret
+        metadata:
+          name: signing-verification-odg
+        stringData:
+          .ocmconfig: |
+            configurations:
+              - type: signing.config.ocm.software/v1alpha1
+                signature: default
+                verifier:
+                  type: SigstoreVerificationConfiguration/v1alpha1
+                  certificateOIDCIssuer: https://token.actions.githubusercontent.com
+                  certificateIdentityRegexp: ^https://github\.com/open-component-model/open-delivery-gear/\.github/workflows/publish-component\.yaml@refs/heads/(release-\d+\.\d+|main)$
+            type: generic.config.ocm.software/v1
+    - id: componentOdg
+      includeWhen:
+        - ${schema.spec.networking.enabled && schema.spec.versionMode == "release"}
+      readyWhen:
+        - ${componentOdg.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
+      template:
+        apiVersion: delivery.ocm.software/v1alpha1
+        kind: Component
+        metadata:
+          name: odg
+        spec:
+          component: ocm.software/open-delivery-gear
+          repositoryRef:
+            name: odg-ghcr
+          semver: ">=0.0.0-0"
+          semverFilter: "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+          interval: 1m
+          ocmConfig:
+            - apiVersion: v1
+              kind: Secret
+              name: signing-verification-odg
+    - id: componentOdgCandidate
+      includeWhen:
+        - ${schema.spec.networking.enabled && schema.spec.versionMode == "candidate"}
+      readyWhen:
+        - ${componentOdgCandidate.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
+      template:
+        apiVersion: delivery.ocm.software/v1alpha1
+        kind: Component
+        metadata:
+          name: odg
+        spec:
+          component: ocm.software/open-delivery-gear
+          repositoryRef:
+            name: odg-ghcr
+          semver: ">=0.0.0-0"
+          semverFilter: "^[0-9]+\\.[0-9]+\\.[0-9]+(-(rc)(\\.[0-9]+)?)?$"
+          interval: 1m
+          ocmConfig:
+            - apiVersion: v1
+              kind: Secret
+              name: signing-verification-odg
+    - id: componentOdgDev
+      includeWhen:
+        - ${schema.spec.networking.enabled && schema.spec.versionMode == "dev"}
+      readyWhen:
+        - ${componentOdgDev.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
+      template:
+        apiVersion: delivery.ocm.software/v1alpha1
+        kind: Component
+        metadata:
+          name: odg
+        spec:
+          component: ocm.software/open-delivery-gear
+          repositoryRef:
+            name: odg-ghcr
+          semver: ">=0.0.0-0"
+          semverFilter: ".*"
+          interval: 1m
+          ocmConfig:
+            - apiVersion: v1
+              kind: Secret
+              name: signing-verification-odg
+    - id: secretSigningVerificationOdgCore
+      includeWhen:
+        - ${schema.spec.versionMode != "dev"}
+      template:
+        apiVersion: v1
+        kind: Secret
+        metadata:
+          name: signing-verification-odg-core
+        stringData:
+          .ocmconfig: |
+            configurations:
+              - type: signing.config.ocm.software/v1alpha1
+                signature: default
+                verifier:
+                  type: SigstoreVerificationConfiguration/v1alpha1
+                  certificateOIDCIssuer: https://token.actions.githubusercontent.com
+                  certificateIdentityRegexp: ^https://github\.com/open-component-model/odg-core/\.github/workflows/publish-component\.yaml@refs/heads/release-\d+\.\d+$
+            type: generic.config.ocm.software/v1
+    - id: secretSigningVerificationOdgCoreDev
+      includeWhen:
+        - ${schema.spec.versionMode == "dev"}
+      template:
+        apiVersion: v1
+        kind: Secret
+        metadata:
+          name: signing-verification-odg-core
+        stringData:
+          .ocmconfig: |
+            configurations:
+              - type: signing.config.ocm.software/v1alpha1
+                signature: default
+                verifier:
+                  type: SigstoreVerificationConfiguration/v1alpha1
+                  certificateOIDCIssuer: https://token.actions.githubusercontent.com
+                  certificateIdentityRegexp: ^https://github\.com/open-component-model/odg-core/\.github/workflows/publish-component\.yaml@refs/heads/(release-\d+\.\d+|master)$
+            type: generic.config.ocm.software/v1
+    - id: componentOdgCore
+      includeWhen:
+        - ${schema.spec.versionMode == "release"}
+      readyWhen:
+        - ${componentOdgCore.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
+      template:
+        apiVersion: delivery.ocm.software/v1alpha1
+        kind: Component
+        metadata:
+          name: odg-core
+        spec:
+          component: ocm.software/open-delivery-gear/core
+          repositoryRef:
+            name: odg-ghcr
+          semver: ">=0.0.0-0"
+          semverFilter: "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+          interval: 1m
+          ocmConfig:
+            - apiVersion: v1
+              kind: Secret
+              name: signing-verification-odg-core
+    - id: componentOdgCoreCandidate
+      includeWhen:
+        - ${schema.spec.versionMode == "candidate"}
+      readyWhen:
+        - ${componentOdgCoreCandidate.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
+      template:
+        apiVersion: delivery.ocm.software/v1alpha1
+        kind: Component
+        metadata:
+          name: odg-core
+        spec:
+          component: ocm.software/open-delivery-gear/core
+          repositoryRef:
+            name: odg-ghcr
+          semver: ">=0.0.0-0"
+          semverFilter: "^[0-9]+\\.[0-9]+\\.[0-9]+(-(rc)(\\.[0-9]+)?)?$"
+          interval: 1m
+          ocmConfig:
+            - apiVersion: v1
+              kind: Secret
+              name: signing-verification-odg-core
+    - id: componentOdgCoreDev
+      includeWhen:
+        - ${schema.spec.versionMode == "dev"}
+      readyWhen:
+        - ${componentOdgCoreDev.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
+      template:
+        apiVersion: delivery.ocm.software/v1alpha1
+        kind: Component
+        metadata:
+          name: odg-core
+        spec:
+          component: ocm.software/open-delivery-gear/core
+          repositoryRef:
+            name: odg-ghcr
+          semver: ">=0.0.0-0"
+          semverFilter: ".*"
+          interval: 1m
+          ocmConfig:
+            - apiVersion: v1
+              kind: Secret
+              name: signing-verification-odg-core
+    - id: secretSigningVerificationOdgUi
+      includeWhen:
+        - ${schema.spec.versionMode != "dev"}
+      template:
+        apiVersion: v1
+        kind: Secret
+        metadata:
+          name: signing-verification-odg-ui
+        stringData:
+          .ocmconfig: |
+            configurations:
+              - type: signing.config.ocm.software/v1alpha1
+                signature: default
+                verifier:
+                  type: SigstoreVerificationConfiguration/v1alpha1
+                  certificateOIDCIssuer: https://token.actions.githubusercontent.com
+                  certificateIdentityRegexp: ^https://github\.com/open-component-model/odg-ui/\.github/workflows/publish-component\.yaml@refs/heads/release-\d+\.\d+$
+            type: generic.config.ocm.software/v1
+    - id: secretSigningVerificationOdgUiDev
+      includeWhen:
+        - ${schema.spec.versionMode == "dev"}
+      template:
+        apiVersion: v1
+        kind: Secret
+        metadata:
+          name: signing-verification-odg-ui
+        stringData:
+          .ocmconfig: |
+            configurations:
+              - type: signing.config.ocm.software/v1alpha1
+                signature: default
+                verifier:
+                  type: SigstoreVerificationConfiguration/v1alpha1
+                  certificateOIDCIssuer: https://token.actions.githubusercontent.com
+                  certificateIdentityRegexp: ^https://github\.com/open-component-model/odg-ui/\.github/workflows/publish-component\.yaml@refs/heads/(release-\d+\.\d+|master)$
+            type: generic.config.ocm.software/v1
+    - id: componentOdgUi
+      includeWhen:
+        - ${schema.spec.versionMode == "release"}
+      readyWhen:
+        - ${componentOdgUi.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
+      template:
+        apiVersion: delivery.ocm.software/v1alpha1
+        kind: Component
+        metadata:
+          name: odg-ui
+        spec:
+          component: ocm.software/open-delivery-gear/ui
+          repositoryRef:
+            name: odg-ghcr
+          semver: ">=0.0.0-0"
+          semverFilter: "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+          interval: 1m
+          ocmConfig:
+            - apiVersion: v1
+              kind: Secret
+              name: signing-verification-odg-ui
+    - id: componentOdgUiCandidate
+      includeWhen:
+        - ${schema.spec.versionMode == "candidate"}
+      readyWhen:
+        - ${componentOdgUiCandidate.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
+      template:
+        apiVersion: delivery.ocm.software/v1alpha1
+        kind: Component
+        metadata:
+          name: odg-ui
+        spec:
+          component: ocm.software/open-delivery-gear/ui
+          repositoryRef:
+            name: odg-ghcr
+          semver: ">=0.0.0-0"
+          semverFilter: "^[0-9]+\\.[0-9]+\\.[0-9]+(-(rc)(\\.[0-9]+)?)?$"
+          interval: 1m
+          ocmConfig:
+            - apiVersion: v1
+              kind: Secret
+              name: signing-verification-odg-ui
+    - id: componentOdgUiDev
+      includeWhen:
+        - ${schema.spec.versionMode == "dev"}
+      readyWhen:
+        - ${componentOdgUiDev.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
+      template:
+        apiVersion: delivery.ocm.software/v1alpha1
+        kind: Component
+        metadata:
+          name: odg-ui
+        spec:
+          component: ocm.software/open-delivery-gear/ui
+          repositoryRef:
+            name: odg-ghcr
+          semver: ">=0.0.0-0"
+          semverFilter: ".*"
+          interval: 1m
+          ocmConfig:
+            - apiVersion: v1
+              kind: Secret
+              name: signing-verification-odg-ui
+    - id: secretSigningVerificationOdgObservability
+      includeWhen:
+        - ${schema.spec.observability.enabled && schema.spec.versionMode != "dev"}
+      template:
+        apiVersion: v1
+        kind: Secret
+        metadata:
+          name: signing-verification-odg-observability
+        stringData:
+          .ocmconfig: |
+            configurations:
+              - type: signing.config.ocm.software/v1alpha1
+                signature: default
+                verifier:
+                  type: SigstoreVerificationConfiguration/v1alpha1
+                  certificateOIDCIssuer: https://token.actions.githubusercontent.com
+                  certificateIdentityRegexp: ^https://github\.com/open-component-model/odg-observability/\.github/workflows/publish-component\.yaml@refs/heads/release-\d+\.\d+$
+            type: generic.config.ocm.software/v1
+    - id: secretSigningVerificationOdgObservabilityDev
+      includeWhen:
+        - ${schema.spec.observability.enabled && schema.spec.versionMode == "dev"}
+      template:
+        apiVersion: v1
+        kind: Secret
+        metadata:
+          name: signing-verification-odg-observability
+        stringData:
+          .ocmconfig: |
+            configurations:
+              - type: signing.config.ocm.software/v1alpha1
+                signature: default
+                verifier:
+                  type: SigstoreVerificationConfiguration/v1alpha1
+                  certificateOIDCIssuer: https://token.actions.githubusercontent.com
+                  certificateIdentityRegexp: ^https://github\.com/open-component-model/odg-observability/\.github/workflows/publish-component\.yaml@refs/heads/(release-\d+\.\d+|master)$
+            type: generic.config.ocm.software/v1
+    - id: componentOdgObservability
+      includeWhen:
+        - ${schema.spec.observability.enabled && schema.spec.versionMode == "release"}
+      readyWhen:
+        - ${componentOdgObservability.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
+      template:
+        apiVersion: delivery.ocm.software/v1alpha1
+        kind: Component
+        metadata:
+          name: odg-observability
+        spec:
+          component: ocm.software/open-delivery-gear/observability
+          repositoryRef:
+            name: odg-ghcr
+          semver: ">=0.0.0-0"
+          semverFilter: "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+          interval: 1m
+          ocmConfig:
+            - apiVersion: v1
+              kind: Secret
+              name: signing-verification-odg-observability
+    - id: componentOdgObservabilityCandidate
+      includeWhen:
+        - ${schema.spec.observability.enabled && schema.spec.versionMode == "candidate"}
+      readyWhen:
+        - ${componentOdgObservabilityCandidate.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
+      template:
+        apiVersion: delivery.ocm.software/v1alpha1
+        kind: Component
+        metadata:
+          name: odg-observability
+        spec:
+          component: ocm.software/open-delivery-gear/observability
+          repositoryRef:
+            name: odg-ghcr
+          semver: ">=0.0.0-0"
+          semverFilter: "^[0-9]+\\.[0-9]+\\.[0-9]+(-(rc)(\\.[0-9]+)?)?$"
+          interval: 1m
+          ocmConfig:
+            - apiVersion: v1
+              kind: Secret
+              name: signing-verification-odg-observability
+    - id: componentOdgObservabilityDev
+      includeWhen:
+        - ${schema.spec.observability.enabled && schema.spec.versionMode == "dev"}
+      readyWhen:
+        - ${componentOdgObservabilityDev.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
+      template:
+        apiVersion: delivery.ocm.software/v1alpha1
+        kind: Component
+        metadata:
+          name: odg-observability
+        spec:
+          component: ocm.software/open-delivery-gear/observability
+          repositoryRef:
+            name: odg-ghcr
+          semver: ">=0.0.0-0"
+          semverFilter: ".*"
+          interval: 1m
+          ocmConfig:
+            - apiVersion: v1
+              kind: Secret
+              name: signing-verification-odg-observability
+
     # ── ocm.software/open-delivery-gear ────────────────────────────────────────
 
     # network chart
@@ -49,7 +464,7 @@ spec:
             oci: resource.access.toOCI()
     - id: ociRepositoryNetwork
       includeWhen:
-        - ${schema.spec.networking.enabled}
+        - ${schema.spec.networking.enabled && schema.spec.versionMode != "dev"}
       readyWhen:
         - ${ociRepositoryNetwork.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -70,6 +485,29 @@ spec:
             matchOIDCIdentity:
               - issuer: https://token.actions.githubusercontent.com
                 subject: ^https://github\.com/open-component-model/open-delivery-gear/\.github/workflows/build\.yaml@refs/heads/release-\d+\.\d+$
+    - id: ociRepositoryNetworkDev
+      includeWhen:
+        - ${schema.spec.networking.enabled && schema.spec.versionMode == "dev"}
+      readyWhen:
+        - ${ociRepositoryNetworkDev.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
+      template:
+        apiVersion: source.toolkit.fluxcd.io/v1
+        kind: OCIRepository
+        metadata:
+          name: network
+        spec:
+          interval: 1m0s
+          layerSelector:
+            mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+            operation: copy
+          url: oci://${resourceNetworkChart.status.additional.oci.registry}/${resourceNetworkChart.status.additional.oci.repository}
+          ref:
+            digest: ${resourceNetworkChart.status.additional.oci.digest}
+          verify:
+            provider: cosign
+            matchOIDCIdentity:
+              - issuer: https://token.actions.githubusercontent.com
+                subject: ^https://github\.com/open-component-model/open-delivery-gear/\.github/workflows/build\.yaml@refs/heads/(release-\d+\.\d+|main)$
     - id: helmReleaseNetwork
       includeWhen:
         - ${schema.spec.networking.enabled}
@@ -101,7 +539,7 @@ spec:
               strategy: rollback
           chartRef:
             kind: OCIRepository
-            name: ${ociRepositoryNetwork.metadata.name}
+            name: network
             namespace: ${schema.metadata.namespace}
           values:
             gateway:
@@ -287,6 +725,8 @@ spec:
           additionalStatusFields:
             oci: resource.access.toOCI()
     - id: ociRepositoryDeliveryService
+      includeWhen:
+        - ${schema.spec.versionMode != "dev"}
       readyWhen:
         - ${ociRepositoryDeliveryService.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -307,6 +747,29 @@ spec:
             matchOIDCIdentity:
               - issuer: https://token.actions.githubusercontent.com
                 subject: ^https://github\.com/open-component-model/odg-core/\.github/workflows/build\.yaml@refs/heads/release-\d+\.\d+$
+    - id: ociRepositoryDeliveryServiceDev
+      includeWhen:
+        - ${schema.spec.versionMode == "dev"}
+      readyWhen:
+        - ${ociRepositoryDeliveryServiceDev.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
+      template:
+        apiVersion: source.toolkit.fluxcd.io/v1
+        kind: OCIRepository
+        metadata:
+          name: delivery-service
+        spec:
+          interval: 1m0s
+          layerSelector:
+            mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+            operation: copy
+          url: oci://${resourceDeliveryServiceChart.status.additional.oci.registry}/${resourceDeliveryServiceChart.status.additional.oci.repository}
+          ref:
+            digest: ${resourceDeliveryServiceChart.status.additional.oci.digest}
+          verify:
+            provider: cosign
+            matchOIDCIdentity:
+              - issuer: https://token.actions.githubusercontent.com
+                subject: ^https://github\.com/open-component-model/odg-core/\.github/workflows/build\.yaml@refs/heads/(release-\d+\.\d+|master)$
     - id: helmReleaseDeliveryService
       readyWhen:
         - ${helmReleaseDeliveryService.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
@@ -336,7 +799,7 @@ spec:
               strategy: rollback
           chartRef:
             kind: OCIRepository
-            name: ${ociRepositoryDeliveryService.metadata.name}
+            name: delivery-service
             namespace: ${schema.metadata.namespace}
           values:
             autoscaler:
@@ -349,6 +812,8 @@ spec:
             image:
               repository: ${resourceCoreImage.status.additional.oci.registry}/${resourceCoreImage.status.additional.oci.repository}
               tag: ${resourceCoreImage.status.additional.oci.tag}@${resourceCoreImage.status.additional.oci.digest}
+            netpol:
+              postgresCidrs: ${schema.spec.database.postgresCidrs}
 
     # extensions chart (uses core image)
     - id: resourceExtensionsChart
@@ -370,6 +835,8 @@ spec:
           additionalStatusFields:
             oci: resource.access.toOCI()
     - id: ociRepositoryExtensions
+      includeWhen:
+        - ${schema.spec.versionMode != "dev"}
       readyWhen:
         - ${ociRepositoryExtensions.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -390,6 +857,29 @@ spec:
             matchOIDCIdentity:
               - issuer: https://token.actions.githubusercontent.com
                 subject: ^https://github\.com/open-component-model/odg-core/\.github/workflows/build\.yaml@refs/heads/release-\d+\.\d+$
+    - id: ociRepositoryExtensionsDev
+      includeWhen:
+        - ${schema.spec.versionMode == "dev"}
+      readyWhen:
+        - ${ociRepositoryExtensionsDev.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
+      template:
+        apiVersion: source.toolkit.fluxcd.io/v1
+        kind: OCIRepository
+        metadata:
+          name: extensions
+        spec:
+          interval: 1m0s
+          layerSelector:
+            mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+            operation: copy
+          url: oci://${resourceExtensionsChart.status.additional.oci.registry}/${resourceExtensionsChart.status.additional.oci.repository}
+          ref:
+            digest: ${resourceExtensionsChart.status.additional.oci.digest}
+          verify:
+            provider: cosign
+            matchOIDCIdentity:
+              - issuer: https://token.actions.githubusercontent.com
+                subject: ^https://github\.com/open-component-model/odg-core/\.github/workflows/build\.yaml@refs/heads/(release-\d+\.\d+|master)$
     - id: helmReleaseExtensions
       readyWhen:
         - ${helmReleaseExtensions.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
@@ -419,13 +909,15 @@ spec:
               strategy: rollback
           chartRef:
             kind: OCIRepository
-            name: ${ociRepositoryExtensions.metadata.name}
+            name: extensions
             namespace: ${schema.metadata.namespace}
           values:
             global:
               image:
                 repository: ${resourceCoreImage.status.additional.oci.registry}/${resourceCoreImage.status.additional.oci.repository}
                 tag: ${resourceCoreImage.status.additional.oci.tag}@${resourceCoreImage.status.additional.oci.digest}
+              netpol:
+                postgresCidrs: ${schema.spec.database.postgresCidrs}
             access-manager:
               enabled: true
             artefact-enumerator:
@@ -464,7 +956,7 @@ spec:
     # postgresql image + postgresql chart
     - id: resourcePostgresqlImage
       includeWhen:
-        - ${schema.spec.localDatabase.enabled}
+        - ${schema.spec.database.mode == 'local'}
       readyWhen:
         - ${resourcePostgresqlImage.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -483,7 +975,7 @@ spec:
             oci: resource.access.toOCI()
     - id: resourcePostgresqlChart
       includeWhen:
-        - ${schema.spec.localDatabase.enabled}
+        - ${schema.spec.database.mode == 'local'}
       readyWhen:
         - ${resourcePostgresqlChart.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -503,7 +995,7 @@ spec:
             oci: resource.access.toOCI()
     - id: ociRepositoryPostgresql
       includeWhen:
-        - ${schema.spec.localDatabase.enabled}
+        - ${schema.spec.database.mode == 'local'}
       readyWhen:
         - ${ociRepositoryPostgresql.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -521,7 +1013,7 @@ spec:
             digest: ${resourcePostgresqlChart.status.additional.oci.digest}
     - id: helmReleasePostgresql
       includeWhen:
-        - ${schema.spec.localDatabase.enabled}
+        - ${schema.spec.database.mode == 'local'}
       readyWhen:
         - ${helmReleasePostgresql.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -633,6 +1125,8 @@ spec:
           additionalStatusFields:
             oci: resource.access.toOCI()
     - id: ociRepositoryDeliveryDashboard
+      includeWhen:
+        - ${schema.spec.versionMode != "dev"}
       readyWhen:
         - ${ociRepositoryDeliveryDashboard.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -653,6 +1147,29 @@ spec:
             matchOIDCIdentity:
               - issuer: https://token.actions.githubusercontent.com
                 subject: ^https://github\.com/open-component-model/odg-ui/\.github/workflows/build\.yaml@refs/heads/release-\d+\.\d+$
+    - id: ociRepositoryDeliveryDashboardDev
+      includeWhen:
+        - ${schema.spec.versionMode == "dev"}
+      readyWhen:
+        - ${ociRepositoryDeliveryDashboardDev.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
+      template:
+        apiVersion: source.toolkit.fluxcd.io/v1
+        kind: OCIRepository
+        metadata:
+          name: delivery-dashboard
+        spec:
+          interval: 1m0s
+          layerSelector:
+            mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+            operation: copy
+          url: oci://${resourceDeliveryDashboardChart.status.additional.oci.registry}/${resourceDeliveryDashboardChart.status.additional.oci.repository}
+          ref:
+            digest: ${resourceDeliveryDashboardChart.status.additional.oci.digest}
+          verify:
+            provider: cosign
+            matchOIDCIdentity:
+              - issuer: https://token.actions.githubusercontent.com
+                subject: ^https://github\.com/open-component-model/odg-ui/\.github/workflows/build\.yaml@refs/heads/(release-\d+\.\d+|master)$
     - id: helmReleaseDeliveryDashboard
       readyWhen:
         - ${helmReleaseDeliveryDashboard.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
@@ -682,7 +1199,7 @@ spec:
               strategy: rollback
           chartRef:
             kind: OCIRepository
-            name: ${ociRepositoryDeliveryDashboard.metadata.name}
+            name: delivery-dashboard
             namespace: ${schema.metadata.namespace}
           values:
             busybox:
@@ -854,7 +1371,7 @@ spec:
             oci: resource.access.toOCI()
     - id: ociRepositoryPrometheusOperator
       includeWhen:
-        - ${schema.spec.observability.enabled}
+        - ${schema.spec.observability.enabled && schema.spec.versionMode != "dev"}
       readyWhen:
         - ${ociRepositoryPrometheusOperator.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -875,6 +1392,29 @@ spec:
             matchOIDCIdentity:
               - issuer: https://token.actions.githubusercontent.com
                 subject: ^https://github\.com/open-component-model/odg-observability/\.github/workflows/build\.yaml@refs/heads/release-\d+\.\d+$
+    - id: ociRepositoryPrometheusOperatorDev
+      includeWhen:
+        - ${schema.spec.observability.enabled && schema.spec.versionMode == "dev"}
+      readyWhen:
+        - ${ociRepositoryPrometheusOperatorDev.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
+      template:
+        apiVersion: source.toolkit.fluxcd.io/v1
+        kind: OCIRepository
+        metadata:
+          name: prometheus-operator
+        spec:
+          interval: 1m0s
+          layerSelector:
+            mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+            operation: copy
+          url: oci://${resourcePrometheusOperatorChart.status.additional.oci.registry}/${resourcePrometheusOperatorChart.status.additional.oci.repository}
+          ref:
+            digest: ${resourcePrometheusOperatorChart.status.additional.oci.digest}
+          verify:
+            provider: cosign
+            matchOIDCIdentity:
+              - issuer: https://token.actions.githubusercontent.com
+                subject: ^https://github\.com/open-component-model/odg-observability/\.github/workflows/build\.yaml@refs/heads/(release-\d+\.\d+|master)$
     - id: helmReleasePrometheusOperator
       includeWhen:
         - ${schema.spec.observability.enabled}
@@ -906,7 +1446,7 @@ spec:
               strategy: rollback
           chartRef:
             kind: OCIRepository
-            name: ${ociRepositoryPrometheusOperator.metadata.name}
+            name: prometheus-operator
             namespace: ${schema.metadata.namespace}
           values:
             alertmanager:
@@ -1000,7 +1540,7 @@ spec:
             oci: resource.access.toOCI()
     - id: ociRepositoryTelemetry
       includeWhen:
-        - ${schema.spec.observability.enabled}
+        - ${schema.spec.observability.enabled && schema.spec.versionMode != "dev"}
       readyWhen:
         - ${ociRepositoryTelemetry.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -1021,6 +1561,29 @@ spec:
             matchOIDCIdentity:
               - issuer: https://token.actions.githubusercontent.com
                 subject: ^https://github\.com/open-component-model/odg-observability/\.github/workflows/build\.yaml@refs/heads/release-\d+\.\d+$
+    - id: ociRepositoryTelemetryDev
+      includeWhen:
+        - ${schema.spec.observability.enabled && schema.spec.versionMode == "dev"}
+      readyWhen:
+        - ${ociRepositoryTelemetryDev.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
+      template:
+        apiVersion: source.toolkit.fluxcd.io/v1
+        kind: OCIRepository
+        metadata:
+          name: telemetry
+        spec:
+          interval: 1m0s
+          layerSelector:
+            mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+            operation: copy
+          url: oci://${resourceTelemetryChart.status.additional.oci.registry}/${resourceTelemetryChart.status.additional.oci.repository}
+          ref:
+            digest: ${resourceTelemetryChart.status.additional.oci.digest}
+          verify:
+            provider: cosign
+            matchOIDCIdentity:
+              - issuer: https://token.actions.githubusercontent.com
+                subject: ^https://github\.com/open-component-model/odg-observability/\.github/workflows/build\.yaml@refs/heads/(release-\d+\.\d+|master)$
     - id: helmReleaseTelemetry
       includeWhen:
         - ${schema.spec.observability.enabled}
@@ -1052,7 +1615,7 @@ spec:
               strategy: rollback
           chartRef:
             kind: OCIRepository
-            name: ${ociRepositoryTelemetry.metadata.name}
+            name: telemetry
             namespace: ${schema.metadata.namespace}
           values:
             backend: ${schema.spec.observability.backend}
