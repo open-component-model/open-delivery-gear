@@ -19,6 +19,7 @@ spec:
       namespace: string | default=odg-system
       networking:
         enabled: boolean | default=false
+        gatewayClassName: string | default=""
       observability:
         enabled: boolean | default=false
         backend: ObservabilityBackend | default=debug
@@ -548,11 +549,13 @@ spec:
                 cert.gardener.cloud/purpose: managed
                 dns.gardener.cloud/class: garden
                 dns.gardener.cloud/dnsnames: '"*"'
+              gatewayClassName: ${schema.spec.networking.gatewayClassName}
+              hostname: "*.${schema.spec.domain}"
 
     # envoy-gateway images + chart
     - id: resourceEnvoyGatewayImage
       includeWhen:
-        - ${schema.spec.networking.enabled}
+        - ${schema.spec.networking.enabled && schema.spec.networking.gatewayClassName == ""}
       readyWhen:
         - ${resourceEnvoyGatewayImage.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -571,7 +574,7 @@ spec:
             oci: resource.access.toOCI()
     - id: resourceEnvoyProxyImage
       includeWhen:
-        - ${schema.spec.networking.enabled}
+        - ${schema.spec.networking.enabled && schema.spec.networking.gatewayClassName == ""}
       readyWhen:
         - ${resourceEnvoyProxyImage.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -590,7 +593,7 @@ spec:
             oci: resource.access.toOCI()
     - id: resourceEnvoyGatewayChart
       includeWhen:
-        - ${schema.spec.networking.enabled}
+        - ${schema.spec.networking.enabled && schema.spec.networking.gatewayClassName == ""}
       readyWhen:
         - ${resourceEnvoyGatewayChart.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -610,7 +613,7 @@ spec:
             oci: resource.access.toOCI()
     - id: ociRepositoryEnvoyGateway
       includeWhen:
-        - ${schema.spec.networking.enabled}
+        - ${schema.spec.networking.enabled && schema.spec.networking.gatewayClassName == ""}
       readyWhen:
         - ${ociRepositoryEnvoyGateway.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -628,7 +631,7 @@ spec:
             digest: ${resourceEnvoyGatewayChart.status.additional.oci.digest}
     - id: helmReleaseEnvoyGateway
       includeWhen:
-        - ${schema.spec.networking.enabled}
+        - ${schema.spec.networking.enabled && schema.spec.networking.gatewayClassName == ""}
       readyWhen:
         - ${helmReleaseEnvoyGateway.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
