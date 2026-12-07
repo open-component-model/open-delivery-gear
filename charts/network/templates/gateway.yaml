@@ -1,6 +1,8 @@
 {{- $name := .Values.fullnameOverride | default "open-delivery-gear" }}
 {{- $namespace := .Values.namespaceOverride | default .Release.Namespace }}
+{{- $gatewayClassName := .Values.gateway.gatewayClassName | default (printf "%s-%s" $name $namespace) }}
 
+{{- if not .Values.gateway.gatewayClassName }}
 apiVersion: gateway.networking.k8s.io/v1
 kind: GatewayClass
 metadata:
@@ -9,6 +11,7 @@ metadata:
 spec:
   controllerName: gateway.envoyproxy.io/gatewayclass-controller-{{ $namespace }}
 ---
+{{- end }}
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
@@ -21,10 +24,13 @@ metadata:
     {{- end }}
   {{- end }}
 spec:
-  gatewayClassName: {{ $name }}-{{ $namespace }}
+  gatewayClassName: {{ $gatewayClassName }}
   listeners:
   {{- if not (.Values.gateway).disableTls }}
     - name: https
+      {{- if .Values.gateway.hostname }}
+      hostname: {{ .Values.gateway.hostname | quote }}
+      {{- end }}
       port: 443
       protocol: HTTPS
       tls:
@@ -32,6 +38,9 @@ spec:
           - name: "{{ $name }}-tls"
   {{- else }}
     - name: http
+      {{- if .Values.gateway.hostname }}
+      hostname: {{ .Values.gateway.hostname | quote }}
+      {{- end }}
       port: 80
       protocol: HTTP
   {{- end }}
