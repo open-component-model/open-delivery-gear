@@ -157,10 +157,10 @@ helm upgrade -i bootstrapping "${ODG_CORE}/charts/bootstrapping" \
   --wait
 
 # -------------------------------------------------------------------------
-# 6. Database — plain postgres:17 (no OCM, no PV needed for local dev)
+# 6. Database — plain postgres:18 (no OCM, no PV needed for local dev)
 # -------------------------------------------------------------------------
 echo ""
-echo ">>> Installing delivery-database (postgres:17-alpine)"
+echo ">>> Installing delivery-database (postgres:18-alpine)"
 
 # The delivery-service chart expects a secret named delivery-db-password with
 # key postgres-password. The bootstrapping chart creates it from values.yaml
@@ -171,9 +171,10 @@ echo ">>> Installing delivery-database (postgres:17-alpine)"
 #   app.kubernetes.io/component: primary
 # (see delivery-service chart templates/deployment.yaml, netpol egress section)
 #
-# The ingress NetworkPolicy allows TCP 5432 from any pod in the namespace
-# (delivery-service and extensions both need it; both carry a same-namespace
-# podSelector in their own egress rules so the connection is permitted both ways).
+# The ingress NetworkPolicy for the database (default-deny blocks it otherwise)
+# is rendered by the delivery-service chart: see netpol.databaseIngress.enabled in
+# step 7. It admits TCP 5432 only from pods labelled delivery-db-client=true
+# (delivery-service and the DB-consuming extensions).
 kc apply -f - <<EOF
 apiVersion: v1
 kind: Service
@@ -207,7 +208,7 @@ spec:
     spec:
       containers:
         - name: postgres
-          image: postgres:17-alpine
+          image: postgres:18-alpine
           env:
             - name: POSTGRES_USER
               value: postgres
@@ -225,28 +226,6 @@ spec:
               command: [pg_isready, -U, postgres]
             initialDelaySeconds: 5
             periodSeconds: 5
----
-# Allow ingress on 5432 from all pods in the namespace (delivery-service,
-# extensions, and any future consumers). The default-deny policy blocks all
-# ingress by default; without this the postgres pod is unreachable.
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-ingress-to-delivery-db
-  namespace: ${NAMESPACE}
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/name: postgresql
-      app.kubernetes.io/component: primary
-  policyTypes:
-    - Ingress
-  ingress:
-    - from:
-        - podSelector: {}
-      ports:
-        - port: 5432
-          protocol: TCP
 EOF
 echo "Waiting for delivery-db to become ready..."
 kc rollout status deployment/delivery-db \
@@ -265,6 +244,7 @@ helm upgrade -i delivery-service "${ODG_CORE}/charts/delivery-service" \
   "${HELM_OVERRIDE_ARGS[@]}" \
   --set image.repository=odg-core \
   --set image.tag="${TAG}" \
+  --set netpol.databaseIngress.enabled=true \
   --wait
 
 # -------------------------------------------------------------------------
