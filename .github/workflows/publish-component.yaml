@@ -35,8 +35,6 @@ jobs:
       - name: Install OCM CLI
         id: ocm
         uses: open-component-model/ocm-setup-action@585a852942b7fb3a1171c02eeb2d24e8deace9e6 # v2.0.0
-      - name: Install the latest version of uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Compute OCI refs
         env:
           VERSION: ${{ inputs.version }}
@@ -78,11 +76,6 @@ jobs:
                     subPath: open-component-model
                   componentNamePattern: "ocm.software/open-delivery-gear/*"
           EOF
-      - name: Write version
-        env:
-          VERSION: ${{ inputs.version }}
-        run: |
-          echo "$VERSION" | uv run --with pyyaml .ci/write-version
       - name: Create component version
         env:
           VERSION: ${{ inputs.version }}

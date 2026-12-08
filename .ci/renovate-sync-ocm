@@ -8,11 +8,6 @@ import subprocess
 own_dir = os.path.dirname(__file__)
 repo_dir = os.path.abspath(os.path.join(own_dir, os.pardir))
 COMPONENT_CONSTRUCTOR_FILE = os.path.join(repo_dir, '.ocm', 'component-constructor.yaml')
-EXTENSION_DEFINITIONS_FILE = os.path.join(
-    repo_dir,
-    'extension-definitions',
-    'extension-definitions.yaml',
-)
 
 
 def image_reference_changed():
@@ -72,37 +67,21 @@ def sync_block(block):
     return block
 
 
-def update_component_constructor(filepath):
+def update_component_constructor(
+    filepath: str,
+):
     with open(filepath) as f:
         lines = f.readlines()
 
     result = []
     block = []
-    helmchart_versions = {}
-    current_name = None
-    current_type = None
 
     for line in lines:
         # resource entries are direct children of `resources:` (two-space indent)
         if line.startswith('  - '):
             synced = sync_block(block)
-            # Collect helmChart versions for extension-definitions sync
-            for b_line in synced:
-                m = re.match(r'^\s*type:\s*(.+)$', b_line)
-                if m:
-                    current_type = m.group(1).strip()
-                m = re.match(r'^\s*(?:-\s*)?name:\s*(.+)$', b_line)
-                if m:
-                    current_name = m.group(1).strip()
-                m = re.match(r'^\s*version:\s*(.+)$', b_line)
-                if m and current_type == 'helmChart' and current_name:
-                    version = m.group(1).strip().strip('"')
-                    if not version.startswith('$'):
-                        helmchart_versions[current_name] = version
             result.extend(synced)
             block = []
-            current_name = None
-            current_type = None
         block.append(line)
 
     synced = sync_block(block)
@@ -111,59 +90,10 @@ def update_component_constructor(filepath):
     with open(filepath, 'w') as f:
         f.writelines(result)
 
-    return helmchart_versions
-
-
-def update_extension_definitions(filepath, helmchart_versions):
-    if not helmchart_versions:
-        return
-
-    with open(filepath) as f:
-        lines = f.readlines()
-
-    # Line-based replacement of the 'version:' of matching 'artefact:' blocks.
-    # Deliberately avoids PyYAML: it is not available in the renovate container,
-    # and a yaml round-trip would reformat the whole file.
-    result = []
-    artefact_indent = None
-    pending_version = None
-
-    for line in lines:
-        match = re.match(r'^(\s*)(?:-\s*)?artefact:\s*$', line)
-        if match:
-            artefact_indent = len(match.group(1)) + (2 if line.lstrip().startswith('-') else 0)
-            pending_version = None
-            result.append(line)
-            continue
-
-        if artefact_indent is not None and line.strip():
-            indent = len(line) - len(line.lstrip())
-            if indent <= artefact_indent:
-                artefact_indent = None
-                pending_version = None
-            else:
-                match = re.match(r'^\s*name:\s*(\S+)\s*$', line)
-                if match:
-                    pending_version = helmchart_versions.get(match.group(1))
-                    result.append(line)
-                    continue
-
-                match = re.match(r'^(\s*)version:.*$', line)
-                if match and pending_version is not None:
-                    result.append(f'{match.group(1)}version: {pending_version}\n')
-                    pending_version = None
-                    continue
-
-        result.append(line)
-
-    with open(filepath, 'w') as f:
-        f.writelines(result)
-
 
 def main():
     if image_reference_changed():
-        helmchart_versions = update_component_constructor(COMPONENT_CONSTRUCTOR_FILE)
-        update_extension_definitions(EXTENSION_DEFINITIONS_FILE, helmchart_versions)
+        update_component_constructor(COMPONENT_CONSTRUCTOR_FILE)
 
 
 if __name__ == '__main__':

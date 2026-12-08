@@ -160,7 +160,7 @@
       // imageReference updated by the customManager below
       'python3 .ci/renovate-sync-ocm',
     ],
-    fileFilters: ['.ocm/component-constructor.yaml', 'extension-definitions/extension-definitions.yaml'],
+    fileFilters: ['.ocm/component-constructor.yaml'],
     executionMode: 'branch',
   },
   customManagers: [

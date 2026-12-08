@@ -88,7 +88,6 @@ The codebase is distributed across multiple repositories.
 - [Core API](https://github.com/open-component-model/odg-core/blob/master/app.py)
 - [Core API Client](https://github.com/open-component-model/odg-core/tree/master/odg_client)
 - [ODG Database](https://github.com/open-component-model/odg-core/tree/master/deliverydb)
-- [ODG Operator](https://github.com/open-component-model/odg-core/tree/master/odg_operator)
 - [OCM Artefact Enumerator](https://github.com/open-component-model/odg-core/blob/master/artefact_enumerator.py)
 - [Assisted Rescoring](https://github.com/open-component-model/odg-core/tree/master/rescore)
 - [Scan Backlog Controller](https://github.com/open-component-model/odg-core/blob/master/backlog_controller.py)
