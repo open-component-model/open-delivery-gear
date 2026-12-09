@@ -445,7 +445,7 @@ spec:
     # network chart
     - id: resourceNetworkChart
       includeWhen:
-        - ${schema.spec.networking.enabled}
+        - ${schema.spec.networking.enabled && schema.spec.networking.gatewayClassName == ""}
       readyWhen:
         - ${resourceNetworkChart.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -465,7 +465,7 @@ spec:
             oci: resource.access.toOCI()
     - id: ociRepositoryNetwork
       includeWhen:
-        - ${schema.spec.networking.enabled && schema.spec.versionMode != "dev"}
+        - ${schema.spec.networking.enabled && schema.spec.networking.gatewayClassName == "" && schema.spec.versionMode != "dev"}
       readyWhen:
         - ${ociRepositoryNetwork.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -488,7 +488,7 @@ spec:
                 subject: ^https://github\.com/open-component-model/open-delivery-gear/\.github/workflows/build\.yaml@refs/heads/release-\d+\.\d+$
     - id: ociRepositoryNetworkDev
       includeWhen:
-        - ${schema.spec.networking.enabled && schema.spec.versionMode == "dev"}
+        - ${schema.spec.networking.enabled && schema.spec.networking.gatewayClassName == "" && schema.spec.versionMode == "dev"}
       readyWhen:
         - ${ociRepositoryNetworkDev.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -511,7 +511,7 @@ spec:
                 subject: ^https://github\.com/open-component-model/open-delivery-gear/\.github/workflows/build\.yaml@refs/heads/(release-\d+\.\d+|main)$
     - id: helmReleaseNetwork
       includeWhen:
-        - ${schema.spec.networking.enabled}
+        - ${schema.spec.networking.enabled && schema.spec.networking.gatewayClassName == ""}
       readyWhen:
         - ${helmReleaseNetwork.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')}
       template:
@@ -811,6 +811,10 @@ spec:
             envVars:
               ALLOW_ORIGINS: https://delivery-dashboard.${schema.spec.domain}
               BASE_URL: https://delivery-service.${schema.spec.domain}
+            gateway:
+              className: ${schema.spec.networking.gatewayClassName}
+              enabled: ${schema.spec.networking.enabled && schema.spec.networking.gatewayClassName != ""}
+              hostname: "*.${schema.spec.domain}"
             host: delivery-service.${schema.spec.domain}
             image:
               repository: ${resourceCoreImage.status.additional.oci.registry}/${resourceCoreImage.status.additional.oci.repository}
