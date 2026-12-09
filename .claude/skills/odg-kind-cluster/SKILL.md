@@ -175,7 +175,7 @@ After the generic a)d checks pass: test the exact behavior you changed (e.g. Met
 ### f) Ad-hoc pods against the DB / delivery-service (NetworkPolicy deny-all)
 Namespace `odg` has a `default-deny` NetworkPolicy (Ingress + Egress). A one-off pod (`kubectl run`, debug pod, manual `pg_dump`/`psql`) without matching labels hangs on DNS/connect with no log output — looks like a hang, not an error.
 - Egress: allowed only via `allow-egress-from-<name>` policies, matched on pod label `app=<name>`. An extension that isn't deployed has no policy, so borrow an existing one, e.g. `app=access-manager` (grants DNS, delivery-service, DB:5432, OTLP).
-- DB-client label: real extensions that talk to the DB carry `delivery-db-client=true` (`odg.labels.dbClient` in `charts/extensions/templates/helpers.tpl`). **Required** on ad-hoc pods: the local `allow-ingress-to-delivery-db` (rendered by the delivery-service chart via `netpol.databaseIngress.enabled`) admits only pods with this label.
+- DB-client label: real extensions that talk to the DB carry `delivery-db-client=true` (`odg.labels.dbClient` in `charts/extensions/templates/helpers.tpl`). **Required** on ad-hoc pods: the local `allow-ingress-to-delivery-db` (applied by `local-setup/kind/delivery-db.sh`) admits only pods with this label.
 - Inspect: `kubectl --context kind-odg-local -n odg get networkpolicy` (and `-o yaml` on the one you need).
 - Pass labels via `kubectl run ... --overrides='{"metadata":{"labels":{"app":"access-manager","delivery-db-client":"true"}}, "spec":{...}}'` (verified working).
 - DB password: secret `delivery-db-password`, key `postgres-password` (`PGPASSWORD` via `secretKeyRef`); host `delivery-db:5432`.
