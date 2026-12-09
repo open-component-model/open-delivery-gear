@@ -1,7 +1,5 @@
-{{- $name := .Values.fullnameOverride | default "open-delivery-gear" }}
 {{- $namespace := .Values.namespaceOverride | default .Release.Namespace }}
 
-{{- if not .Values.gateway.gatewayClassName }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -19,7 +17,7 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: allow-egress-from-envoy-gateway-controller
+  name: allow-egress-from-envoy-gateway
   namespace: {{ $namespace }}
 spec:
   podSelector:
@@ -33,7 +31,7 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: allow-ingress-to-envoy-gateway-controller
+  name: allow-ingress-to-envoy-gateway
   namespace: {{ $namespace }}
 spec:
   podSelector:
@@ -52,16 +50,15 @@ spec:
       - protocol: TCP
         port: 19001
 ---
-{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: allow-egress-from-gateway-proxy
+  name: allow-egress-from-envoy-proxy
   namespace: {{ $namespace }}
 spec:
   podSelector:
     matchLabels:
-      gateway.networking.k8s.io/gateway-name: {{ $name }}
+      app.kubernetes.io/name: envoy
   policyTypes:
     - Egress
   egress:
@@ -70,12 +67,12 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: allow-ingress-to-gateway-proxy
+  name: allow-ingress-to-envoy-proxy
   namespace: {{ $namespace }}
 spec:
   podSelector:
     matchLabels:
-      gateway.networking.k8s.io/gateway-name: {{ $name }}
+      app.kubernetes.io/name: envoy
   policyTypes:
     - Ingress
   ingress:

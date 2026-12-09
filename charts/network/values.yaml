@@ -2,8 +2,4 @@ fullnameOverride: ~
 gateway:
   annotations: {}
   disableTls: False
-  # When set, skips creating Envoy Gateway GatewayClass & Network Policies
-  gatewayClassName: ""
-    # Listener hostname e.g. *.{namespace}.{domain}; empty means no hostname restriction
-  hostname: ""
 namespaceOverride: ~
