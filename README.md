@@ -71,7 +71,6 @@ It provides a live instance of ODG connected to real data, so you can explore OC
 - [Demo Playground](https://delivery-dashboard.demo.ci.gardener.cloud)
 - [Local Setup using Kind](https://open-component-model.github.io/open-delivery-gear/contents/how-to/01-local-setup.html)
 - [Standalone installation using Helm](https://github.com/open-component-model/odg-core/tree/master/charts)
-- [K8s ODG Operator](https://github.com/open-component-model/odg-core/tree/master/odg_operator)
 - [🚧 openMCP Provider](https://github.com/openmcp-project)
 
 <details>

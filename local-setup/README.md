@@ -116,7 +116,7 @@ make kind-from-local-folders        # build, load, install — all in one step
 The script:
 1. Cleans `odg-core/dist/`, runs `make build-clients`, `make build-core`, `make build-docker-local`
 2. Builds `delivery-dashboard` from `odg-ui/Dockerfile`
-3. Creates a fresh kind cluster with a plain `postgres:17-alpine` database
+3. Creates a fresh kind cluster with a plain `postgres:18-alpine` database
 4. Installs `bootstrapping`, `delivery-service`, `delivery-dashboard`, and `extensions` charts from local paths
 5. Sets up port-forwards: `delivery-dashboard` → http://localhost:3000, `delivery-service` → http://localhost:5000
 

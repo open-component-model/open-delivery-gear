@@ -51,7 +51,7 @@ Run from the `open-delivery-gear` root:
 2. `make kind-from-local-folders`
    - Cleans `odg-core/dist/`, runs `make build-clients`, `make build-core`, `make build-docker-local`
    - Builds `delivery-dashboard` from `odg-ui/Dockerfile`
-   - Creates a fresh kind cluster, deploys plain `postgres:17-alpine` for the database, and installs `bootstrapping`, `delivery-service`, `delivery-dashboard`, and `extensions` charts from local paths
+   - Creates a fresh kind cluster, deploys plain `postgres:18-alpine` for the database, and installs `bootstrapping`, `delivery-service`, `delivery-dashboard`, and `extensions` charts from local paths
    - Sets up port-forwards: `delivery-dashboard` → http://localhost:3000, `delivery-service` → http://localhost:5000
 3. Optional, override the tag: `TAG=<version> make kind-from-local-folders`
 4. Optional, observability work only: `sleep 30`, then `make kind-observability-on`.
@@ -171,6 +171,15 @@ kubectl --context kind-odg-local get backlogitems -n odg --no-headers | wc -l  #
 
 ### e) Verify YOUR change specifically
 After the generic a)d checks pass: test the exact behavior you changed (e.g. Metric CR namespace scoping → `odg_backlogitems` totals match `-n odg`, not `-A`; code change → exercise the API/path it touches end-to-end). Series need up to 2 scrape intervals (~2 min at interval 1m) to update — don't judge stale data.
+
+### f) Ad-hoc pods against the DB / delivery-service (NetworkPolicy deny-all)
+Namespace `odg` has a `default-deny` NetworkPolicy (Ingress + Egress). A one-off pod (`kubectl run`, debug pod, manual `pg_dump`/`psql`) without matching labels hangs on DNS/connect with no log output — looks like a hang, not an error.
+- Egress: allowed only via `allow-egress-from-<name>` policies, matched on pod label `app=<name>`. An extension that isn't deployed has no policy, so borrow an existing one, e.g. `app=access-manager` (grants DNS, delivery-service, DB:5432, OTLP).
+- DB-client label: real extensions that talk to the DB carry `delivery-db-client=true` (`odg.labels.dbClient` in `charts/extensions/templates/helpers.tpl`). **Required** on ad-hoc pods: the local `allow-ingress-to-delivery-db` (applied by `local-setup/kind/delivery-db.sh`) admits only pods with this label.
+- Inspect: `kubectl --context kind-odg-local -n odg get networkpolicy` (and `-o yaml` on the one you need).
+- Pass labels via `kubectl run ... --overrides='{"metadata":{"labels":{"app":"access-manager","delivery-db-client":"true"}}, "spec":{...}}'` (verified working).
+- DB password: secret `delivery-db-password`, key `postgres-password` (`PGPASSWORD` via `secretKeyRef`); host `delivery-db:5432`.
+- Delete the pod afterwards.
 
 ## 7. Access the observability stack (ports from observability-on)
 Only available after `make kind-observability-on` ran — skip entirely for plain odg-core change tests.

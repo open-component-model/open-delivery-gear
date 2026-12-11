@@ -18,6 +18,7 @@ set -euo pipefail
 
 SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 . "${SCRIPT_DIR}/helm-helpers.sh"
+. "${SCRIPT_DIR}/delivery-db.sh"
 
 CLUSTER_NAME=""
 CHART=""
@@ -157,102 +158,10 @@ helm upgrade -i bootstrapping "${ODG_CORE}/charts/bootstrapping" \
   --wait
 
 # -------------------------------------------------------------------------
-# 6. Database — plain postgres:17 (no OCM, no PV needed for local dev)
+# 6. Database — plain postgres:18 (no OCM, no PV: data is lost on pod restart)
 # -------------------------------------------------------------------------
 echo ""
-echo ">>> Installing delivery-database (postgres:17-alpine)"
-
-# The delivery-service chart expects a secret named delivery-db-password with
-# key postgres-password. The bootstrapping chart creates it from values.yaml
-# (secrets.delivery-db[].password).
-#
-# Pod labels must match what the delivery-service egress NetworkPolicy selects:
-#   app.kubernetes.io/name: postgresql
-#   app.kubernetes.io/component: primary
-# (see delivery-service chart templates/deployment.yaml, netpol egress section)
-#
-# The ingress NetworkPolicy allows TCP 5432 from any pod in the namespace
-# (delivery-service and extensions both need it; both carry a same-namespace
-# podSelector in their own egress rules so the connection is permitted both ways).
-kc apply -f - <<EOF
-apiVersion: v1
-kind: Service
-metadata:
-  name: delivery-db
-  namespace: ${NAMESPACE}
-spec:
-  selector:
-    app.kubernetes.io/name: postgresql
-    app.kubernetes.io/component: primary
-  ports:
-    - port: 5432
-      targetPort: 5432
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: delivery-db
-  namespace: ${NAMESPACE}
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app.kubernetes.io/name: postgresql
-      app.kubernetes.io/component: primary
-  template:
-    metadata:
-      labels:
-        app.kubernetes.io/name: postgresql
-        app.kubernetes.io/component: primary
-    spec:
-      containers:
-        - name: postgres
-          image: postgres:17-alpine
-          env:
-            - name: POSTGRES_USER
-              value: postgres
-            - name: POSTGRES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: delivery-db-password
-                  key: postgres-password
-            - name: POSTGRES_DB
-              value: postgres
-          ports:
-            - containerPort: 5432
-          readinessProbe:
-            exec:
-              command: [pg_isready, -U, postgres]
-            initialDelaySeconds: 5
-            periodSeconds: 5
----
-# Allow ingress on 5432 from all pods in the namespace (delivery-service,
-# extensions, and any future consumers). The default-deny policy blocks all
-# ingress by default; without this the postgres pod is unreachable.
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-ingress-to-delivery-db
-  namespace: ${NAMESPACE}
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/name: postgresql
-      app.kubernetes.io/component: primary
-  policyTypes:
-    - Ingress
-  ingress:
-    - from:
-        - podSelector: {}
-      ports:
-        - port: 5432
-          protocol: TCP
-EOF
-echo "Waiting for delivery-db to become ready..."
-kc rollout status deployment/delivery-db \
-  --namespace "${NAMESPACE}" \
-  --timeout=120s
-echo ">>> ✅ delivery-db ready"
+install_delivery_db "${NAMESPACE}"
 
 # -------------------------------------------------------------------------
 # 7. delivery-service (from odg-core chart, local image)
