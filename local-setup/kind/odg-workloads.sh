@@ -12,7 +12,7 @@
 #   ODG_CONTAINER[i]  — container name within that pod template
 #
 # Picks pods whose container image matches either the released registry
-# (europe-docker.pkg.dev/gardener-project/releases/odg/core) or the local
+# (ghcr.io/open-component-model/odg/images/core) or the local
 # `odg-core:<tag>` convention. Excludes dashboards, postgres, telemetry's own
 # deployments, and monitoring addons.
 discover_odg_workloads() {
@@ -27,7 +27,7 @@ discover_odg_workloads() {
         | test("^(opensearch|kube-state-metrics|perses|prometheus|telemetry|delivery-dashboard|delivery-db|grafana)") | not)
     | (if $item.kind == "CronJob" then $item.spec.jobTemplate.spec.template else $item.spec.template end) as $pod
     | $pod.spec.containers[] as $c
-    | select($c.image | test("(releases/odg/core|^odg-core:)"))
+    | select($c.image | test("(ghcr.io/open-component-model/odg/images/core|^odg-core:)"))
     | [($item.kind | ascii_downcase) + "/" + $item.metadata.name, $item.metadata.name, $c.name]
     | @tsv
   ')

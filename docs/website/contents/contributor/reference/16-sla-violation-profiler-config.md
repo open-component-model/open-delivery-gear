@@ -8,7 +8,7 @@ The SLA Violation Profiler evaluates whether findings for configured OCM root co
 sla_violation_profiler:
   components:
     - component_name: acme.org/my-product
-      ocm_repo_url: europe-docker.pkg.dev/acme/releases
+      ocm_repo_url: ghcr.io/acme
       version: greatest
       max_versions_limit: 10
       time_range:

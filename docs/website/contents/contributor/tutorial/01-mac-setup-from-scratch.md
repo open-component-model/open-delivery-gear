@@ -217,7 +217,18 @@ Error: failed to render components: ... no roots found in the dag
 Set an explicit version. Find the current one on the
 [releases page](https://github.com/open-component-model/open-delivery-gear/releases):
 ```bash
-ODG_VERSION=0.26.0 make kind-up
+ODG_VERSION=0.71.0 make kind-up
+```
+:::
+
+:::{dropdown} Fixing "403 Forbidden" when reading from ghcr.io
+Released ODG components, charts and images are published to
+`ghcr.io/open-component-model` and can be pulled anonymously. A 403 usually
+means expired or insufficient credentials for `ghcr.io` are stored on your
+machine. Remove them and retry:
+```bash
+docker logout ghcr.io
+helm registry logout ghcr.io
 ```
 :::
 

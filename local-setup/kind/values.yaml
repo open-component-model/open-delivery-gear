@@ -218,8 +218,7 @@ ocm_repo_mappings:
     name: <auto>
     selectors:
       - version_filter_overwrite: semver_releases
-  - repository: europe-docker.pkg.dev/gardener-project/releases
-  - repository: europe-docker.pkg.dev/gardener-project/snapshots
+  - repository: ghcr.io/open-component-model
 
 features_cfg:
   specialComponents:
@@ -312,7 +311,7 @@ secrets:
   # oci-registry:
   #   local:
   #     image_reference_prefixes:
-  #       - europe-docker.pkg.dev/gardener-project
+  #       - ghcr.io/open-component-model
   #     privileges: readonly
   #     username: ...
   #     password: ...

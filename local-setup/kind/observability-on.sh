@@ -202,7 +202,7 @@ else
     image=$(jq -r --arg c "${container}" '
           (if .kind == "CronJob" then .spec.jobTemplate.spec.template else .spec.template end)
           | .spec.containers[] | select(.name == $c) | .image' <<<"${res_json}")
-    if [[ "${image}" == europe-docker.pkg.dev/* ]]; then
+    if [[ "${image}" == ghcr.io/open-component-model/odg/images/core* ]]; then
       warn "${workload}: on released image ${image} — published odg-core builds predate the OTEL SDK, so no spans will be emitted until you run 'kind-local-image <tag>' first"
     fi
 
