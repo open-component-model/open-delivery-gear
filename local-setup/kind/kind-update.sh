@@ -49,7 +49,7 @@ helm() { command helm --kubeconfig="$dkubeconfig" "$@"; }
 NAMESPACE="${NAMESPACE:-odg}"
 
 ODG_COMPONENT_REF="ghcr.io/open-component-model//ocm.software/open-delivery-gear"
-ODG_VERSION="${ODG_VERSION:-$(ocm get cv ${ODG_COMPONENT_REF} --latest -o yaml | yq .[].component.version)}"
+ODG_VERSION="${ODG_VERSION:-$(ocm get cv ${ODG_COMPONENT_REF} --constraint ">= 0.0.0" --latest -o yaml | yq .[].component.version)}"
 COMPONENT_DESCRIPTORS=$(ocm get cv ${ODG_COMPONENT_REF}:${ODG_VERSION} -o yaml --recursive)
 echo "Installing Open Delivery Gear with version $ODG_VERSION"
 
