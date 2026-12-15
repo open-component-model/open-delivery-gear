@@ -74,6 +74,20 @@ It provides a live instance of ODG connected to real data, so you can explore OC
 - [K8s ODG Operator](https://github.com/open-component-model/odg-core/tree/master/odg_operator)
 - [🚧 openMCP Provider](https://github.com/openmcp-project)
 
+### ODG Releases as OCM Component
+
+ODG itself is modelled and released as an OCM component,
+[`ocm.software/open-delivery-gear`](https://github.com/open-component-model/open-delivery-gear/pkgs/container/component-descriptors%2Focm.software%2Fopen-delivery-gear).
+Component versions are published to the OCI registry `ghcr.io/open-component-model`.
+They reference the ODG Helm charts (`ghcr.io/open-component-model/odg/charts/*`) and container images (`ghcr.io/open-component-model/odg/images/*`), together with the component versions of
+[odg-core](https://github.com/open-component-model/odg-core), [odg-ui](https://github.com/open-component-model/odg-ui) and [odg-observability](https://github.com/open-component-model/odg-observability).
+
+Each [GitHub release](https://github.com/open-component-model/open-delivery-gear/releases) corresponds to a component version of the same name. Using the [OCM CLI](https://ocm.software), the component version can be inspected via:
+
+```bash
+ocm get component-version ghcr.io/open-component-model//ocm.software/open-delivery-gear:<version>
+```
+
 <details>
   <summary>Related Repositories and Codebases</summary>
 
