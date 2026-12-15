@@ -40,8 +40,9 @@ See [Developing from local source](#developing-from-local-source-recommended) be
 
 To deploy a published ODG release instead, run `make kind-up`. If you want to
 deploy a specific version, set the environment variable `ODG_VERSION`. Otherwise,
-the OCM CLI is used to retrieve the greatest version. Upon execution, this
-command will create `<REPO_ROOT>/local-setup/kind/kubeconfig` which can be used
+the OCM CLI is used to retrieve the greatest version from
+`ghcr.io/open-component-model` (this may be a release candidate or snapshot).
+Upon execution, this command will create `<REPO_ROOT>/local-setup/kind/kubeconfig` which can be used
 to interact with the ODG cluster. Also, it will forward the delivery-service to
 `http://localhost:5000` and the delivery-dashboard to `http://localhost:3000`.
 These port-forwards restart themselves when the pods restart (for example after

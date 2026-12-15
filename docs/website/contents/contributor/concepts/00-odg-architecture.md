@@ -278,8 +278,8 @@ Deployed as a **ConfigMap** (`extensions-cfg`), this configuration defines:
 ```yaml
 artefact_enumerator:
   components:
-    - component_name: example.org/my-component
-      ocm_repo_url: europe-docker.pkg.dev/gardener-project/releases
+    - component_name: ocm.software/open-delivery-gear
+      ocm_repo_url: ghcr.io/open-component-model
       version: greatest
       max_versions_limit: 1
 ```
