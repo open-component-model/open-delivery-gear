@@ -5,6 +5,7 @@ set -euo pipefail
 # --- Source the shared helper file ---
 SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 . "${SCRIPT_DIR}/helm-helpers.sh"
+. "${SCRIPT_DIR}/delivery-db.sh"
 
 CLUSTER_NAME=""
 CHART=""
@@ -75,7 +76,6 @@ BOOTSTRAPPING_CHART=$(echo "${COMPONENT_DESCRIPTORS}" | yq eval '.[].component.r
 DELIVERY_SERVICE_CHART=$(echo "${COMPONENT_DESCRIPTORS}" | yq eval '.[].component.resources.[] | select(.name == "delivery-service" and .type | test("helmChart")) | .access.imageReference')
 DELIVERY_DASHBOARD_CHART=$(echo "${COMPONENT_DESCRIPTORS}" | yq eval '.[].component.resources.[] | select(.name == "delivery-dashboard" and .type | test("helmChart")) | .access.imageReference')
 EXTENSIONS_CHART=$(echo "${COMPONENT_DESCRIPTORS}" | yq eval '.[].component.resources.[] | select(.name == "extensions" and .type | test("helmChart")) | .access.imageReference')
-DELIVERY_DATABASE_CHART=$(echo "${COMPONENT_DESCRIPTORS}" | yq eval '.[].component.resources.[] | select(.name == "postgresql" and .type | test("helmChart")) | .access.imageReference')
 
 echo ">>> Installing bootstrapping chart from ${BOOTSTRAPPING_CHART}"
 helm upgrade -i bootstrapping oci://${BOOTSTRAPPING_CHART} \
@@ -89,14 +89,9 @@ EXTERNAL_DB_HOSTNAME=$(yq '.secrets["delivery-db"][].hostname // ""' "${SCRIPT_D
 if [ -n "${EXTERNAL_DB_HOSTNAME}" ]; then
   echo ">>> External DB hostname '${EXTERNAL_DB_HOSTNAME}' found in secrets-local.yaml, skipping in-cluster delivery-database"
 else
-  echo ">>> Installing delivery-database from ${DELIVERY_DATABASE_CHART}"
   # First, install custom pv and pvc to allow re-usage of host's filesystem mount
   kc apply -f <(helm template delivery-db-pv "${CHART}/delivery-db-pv" --values "${SCRIPT_DIR}/cluster/values-delivery-db.yaml" "${HELM_OVERRIDE_ARGS[@]}") --namespace $NAMESPACE
-  helm upgrade -i delivery-db oci://${DELIVERY_DATABASE_CHART} \
-    --namespace $NAMESPACE \
-    --values ${CHART}/values-delivery-db.yaml \
-    "${HELM_OVERRIDE_ARGS[@]}" \
-    --wait
+  install_delivery_db "${NAMESPACE}" pvc-delivery-db-0
 fi
 
 echo ">>> Installing delivery-service from ${DELIVERY_SERVICE_CHART}"
