@@ -40,11 +40,11 @@ resources:
       imageReference: docker.io/envoyproxy/gateway-helm:v1.10.0@sha256:dcb82a14c04b426615a71d97222c7edf9f5ff58b800d241e71ac5784ae6dc7b7
   - name: envoy-gateway
     type: ociImage
-    version: v1.10.0
+    version: v1.10.1
     relation: external
     access:
       type: OCIImage/v1
-      imageReference: docker.io/envoyproxy/gateway:v1.10.0@sha256:c2243d43518bed91d3ed8c2db849a4b7a14ac9b96eb019f2ab104bb1ca8572b1
+      imageReference: docker.io/envoyproxy/gateway:v1.10.1@sha256:2a44052a88f02ae07e693543b19f88a8b800e6487433b9ec63d3eefff05cf9fd
   - name: envoy-proxy
     type: ociImage
     version: v1.40.2
