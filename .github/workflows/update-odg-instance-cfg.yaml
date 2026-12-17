@@ -14,6 +14,8 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: gardener/cc-utils/.github/actions/kubernetes-auth@bce63f62928717a11f610ec8022af9feb497d5df # v1
         with:
           server: https://api.odg-pre-prod.garden-ci.shoot.live.k8s-hana.ondemand.com
