@@ -271,6 +271,7 @@ secrets:
     local:
       username: postgres
       password: password-123
+      sslmode: disable # plain in-cluster postgres has no TLS
   # github:
   #   github_com:
   #     api_url: https://api.github.com
