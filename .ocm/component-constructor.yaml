@@ -12,7 +12,7 @@ labels:
 componentReferences:
   - componentName: ocm.software/open-delivery-gear/core
     name: odg-core
-    version: 0.1394.1
+    version: 0.1394.2
   - componentName: ocm.software/open-delivery-gear/observability
     name: odg-observability
     version: 0.47.0
