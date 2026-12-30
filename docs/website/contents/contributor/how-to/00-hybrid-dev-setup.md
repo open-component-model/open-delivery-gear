@@ -81,7 +81,7 @@ EOF
 On ODG code startup, provide the URL to the ODG API with `--delivery-service-url` parameter.
 
 ```
-python3 -m my-odg-extension --delivery-service-url 'https://delivery-service.demo.ci.gardener.cloud'
+python3 -m my-odg-extension --delivery-service-url 'https://delivery-service.my-odg-instance.example.com'
 ```
 
 ### Ensure Code Quality

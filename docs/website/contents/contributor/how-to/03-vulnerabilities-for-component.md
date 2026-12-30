@@ -22,7 +22,7 @@ Query all identified vulnerabilities within a Component using ODG API.
 ### Preparing Environment
 
 ```bash
-export ODG_API='https://delivery-service.demo.ci.gardener.cloud'
+export ODG_API='https://delivery-service.my-odg-instance.example.com'
 export GH_TOKEN='github_pat_xxx'
 export GH_API='https://api.github.com'
 ```
