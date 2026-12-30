@@ -33,7 +33,7 @@ Navigate to the finding you want to rescore.
 **In the ODG Dashboard:**
 
 1. Open the finding either:
-   - **Via direct link** from the GitHub compliance issue (e.g., [example ODG Dashboard link](https://delivery-dashboard.demo.ci.gardener.cloud/#/component?name=ocm.software%2Fcli&view=bom&rootExpanded=True&findingType=finding%2Fvulnerability&version=0.19.1&sprints=2611a&rescoreArtefacts=image|0.19.1|ociImage|resource))
+   - **Via direct link** from the GitHub compliance issue
    - **Via manual navigation** through the ODG Dashboard
 
 > **Tip:** GitHub compliance issues automatically include direct ODG Dashboard links in the issue description.

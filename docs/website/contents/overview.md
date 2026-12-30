@@ -99,15 +99,8 @@ ODG's architecture is built for extensibility. Add custom scanners, integrate pr
 
 ## Does this spark your interest?
 
-::::{grid} 1 1 2 2
+::::{grid} 1 1 1 1
 :gutter: 4
-
-:::{grid-item-card} 🌐 Try Our Demo
-:link: https://delivery-dashboard.demo.ci.gardener.cloud/
-:link-type: url
-
-Explore ODG in action with our live demo environment
-:::
 
 :::{grid-item-card} 🚀 Zero to Hero
 :link: contributor/getting-started/00-introduction.html

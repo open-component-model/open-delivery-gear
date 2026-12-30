@@ -19,7 +19,7 @@ Resolve an OCM component using the ODG API and curl.
 ### Authenticate
 
 ```bash
-ODG_API=https://delivery-service.demo.ci.gardener.cloud
+ODG_API=https://delivery-service.my-odg-instance.example.com
 GH_TOKEN=github_pat_xxx
 GH_API=https://api.github.com
 auth_cookie_path="auth_cookie.txt"

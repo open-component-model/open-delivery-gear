@@ -31,7 +31,7 @@ pip3 install odg-client
 ```python
 import odg_client
 
-ODG_API = 'https://delivery-service.demo.ci.gardener.cloud'
+ODG_API = 'https://delivery-service.my-odg-instance.example.com'
 GH_TOKEN = 'github_pat_xxx'
 GH_API = 'https://api.github.com'
 
